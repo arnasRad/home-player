@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Home Player development files
+/.venv-*/
+/.idea/
+/frontend/node_modules/
+/.preview/

@@ -1,0 +1,32 @@
+{
+  "name": "home-player-desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm run schema:check && tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "schema": "openapi-typescript openapi.json -o src/desktop-api.generated.ts",
+    "schema:check": "openapi-typescript openapi.json -o src/desktop-api.generated.ts --check"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.2",
+    "@fontsource-variable/inter": "5.3.2",
+    "@tanstack/react-query": "5.100.11",
+    "@tanstack/react-router": "1.170.5",
+    "lucide-react": "1.93.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "openapi-typescript": "7.13.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.0.13"
+  }
+}
