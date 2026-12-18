@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+app_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ ! -x "$app_dir/.venv/bin/python" ]; then
+    printf '%s\n' 'Create the Home Player Python environment using the README.' >&2
+    exit 1
+fi
+
+export PYTHONPATH="$app_dir${PYTHONPATH:+:$PYTHONPATH}"
+exec "$app_dir/.venv/bin/python" -m backend.home_player.desktop "$@"
