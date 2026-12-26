@@ -14,7 +14,7 @@ export function PlayerSettings({ library, close, run }: { library: Library; clos
     </select></label>
     <label className="check"><input type="checkbox" checked={library.settings.autoplay}
       onChange={(event) => void run("settings", { autoplay: event.target.checked })} />
-      Automatically play the next episode</label>
+      Automatically play the next video</label>
   </div></Modal>;
 }
 

@@ -1,9 +1,9 @@
 import sqlite3
 import tempfile
-import time
 import unittest
+from contextlib import closing
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from backend.home_player.library.catalog import media_id
 from backend.home_player.library.repository import LibraryRepository
@@ -36,7 +36,7 @@ class CollectionModesTest(ControllerFixture, unittest.TestCase):
     def test_v2_migration_preserves_listen_modes_and_order(self):
         collection, paths = self.collection(["First.mp4", "Second.mp3"])
         self.close_controller(self.controller)
-        with sqlite3.connect(self.directory / "library.sqlite3") as db:
+        with closing(sqlite3.connect(self.directory / "library.sqlite3")) as db, db:
             db.execute("ALTER TABLE tracks DROP COLUMN mode")
             db.execute("PRAGMA user_version = 2")
         repository = LibraryRepository(self.directory)
@@ -63,6 +63,7 @@ class CollectionModesTest(ControllerFixture, unittest.TestCase):
         self.assertEqual(self.controller.repository.collections.modes(collection)[paths[1]], "audio")
 
     def test_mixed_queue_offers_next_and_resumes_each_mode(self):
+        self.controller.settings.update({"autoplay": False})
         collection, paths = self.collection(["First.mp4", "Second.mp3", "Third.mp4"])
         self.controller.repository.progress.save_audio(paths[1], 23)
         self.controller.repository.progress.save_video(paths[2], 45, 120)
@@ -112,14 +113,27 @@ class CollectionModesTest(ControllerFixture, unittest.TestCase):
 
     def test_autoplay_uses_collection_and_saved_mode(self):
         collection, paths = self.collection(["Video.mp4", "Audio.mp3"])
-        self.controller.settings.update({"autoplay": True})
         self.playback.play(media_id(paths[0]), "video", collection=collection)
         self.engine.poll.return_value = (VLC.ENDED, 120, 120)
-        self.playback.tick()
-        self.assertIsNotNone(self.playback.next_at)
-        self.playback.next_at = time.monotonic() - 1
-        self.playback.tick()
+        with patch("backend.home_player.playback.service.time.monotonic", return_value=100) as clock:
+            self.playback.tick()
+            self.assertEqual(self.playback.snapshot()["upNext"]["seconds"], 3)
+            clock.return_value = 103
+            self.playback.tick()
         state = self.playback.snapshot()
         self.assertEqual(state["id"], media_id(paths[1]))
         self.assertEqual(state["mode"], "audio")
         self.assertEqual(state["collection"], collection)
+
+    def test_autoplay_clears_if_the_offered_video_disappears(self):
+        collection, paths = self.collection(["First.mp4", "Second.mp4", "Third.mp4"])
+        self.playback.play(media_id(paths[0]), "video", collection=collection)
+        self.engine.poll.return_value = (VLC.ENDED, 120, 120)
+        with patch("backend.home_player.playback.service.time.monotonic", return_value=100) as clock:
+            self.playback.tick()
+            self.assertEqual(self.playback.snapshot()["upNext"]["id"], media_id(paths[1]))
+            Path(paths[1]).unlink()
+            clock.return_value = 103
+            self.playback.tick()
+        self.assertIsNone(self.playback.snapshot()["upNext"])
+        self.engine.play.assert_called_once()

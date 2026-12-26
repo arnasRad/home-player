@@ -1,6 +1,7 @@
 import os
 import shutil
 import time
+from math import ceil
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QProcess, QUrl, Signal
@@ -11,6 +12,7 @@ from .session import PlaybackSession
 
 
 MPV_PROGRAM = "mpv.exe" if os.name == "nt" else "mpv"
+UP_NEXT_DELAY_SECONDS = 3
 
 
 class PlaybackService(QObject):
@@ -54,7 +56,7 @@ class PlaybackService(QObject):
         upcoming = self.up_next
         if upcoming:
             upcoming = {"id": upcoming[0], "title": upcoming[1], "external": upcoming[2],
-                        "seconds": max(0, int(self.next_at - time.monotonic() + 0.999)) if self.next_at else None}
+                        "seconds": max(0, ceil(self.next_at - time.monotonic())) if self.next_at else None}
         return {**state, "fullscreen": self.window.isFullScreen(),
                 "collection": self.queue_collection,
                 "previous": self.candidate(-1) is not None,
@@ -223,7 +225,7 @@ class PlaybackService(QObject):
 
     def refresh_countdown(self):
         if self.up_next:
-            self.next_at = time.monotonic() + 5 if self.preferences.snapshot()["autoplay"] else None
+            self.next_at = time.monotonic() + UP_NEXT_DELAY_SECONDS if self.preferences.snapshot()["autoplay"] else None
 
     def clear_up_next(self):
         self.up_next = self.next_at = None
@@ -231,14 +233,16 @@ class PlaybackService(QObject):
     def play_next(self):
         if self.up_next:
             identifier, _, external = self.up_next
-            if external and shutil.which(MPV_PROGRAM):
-                return self.open_external(self.catalog.find(identifier), "mpv")
             if self.queue_collection is not None:
                 candidate = self.candidate(1)
-                if candidate is None:
-                    self.clear_up_next()
-                    return self.snapshot()
-                return self.play(self.catalog.resolve(candidate[1]), candidate[2], collection=self.queue_collection)
+                if candidate is None or self.catalog.resolve(candidate[1]) != identifier:
+                    return self.command("cancelUpNext", 0)
+                return self.play(identifier, candidate[2], collection=self.queue_collection)
+            row = self.catalog.find(identifier)
+            if not row or not Path(row["path"]).is_file():
+                return self.command("cancelUpNext", 0)
+            if external and shutil.which(MPV_PROGRAM):
+                return self.open_external(row, "mpv")
             return self.play(identifier, "video")
         return self.snapshot()
 
