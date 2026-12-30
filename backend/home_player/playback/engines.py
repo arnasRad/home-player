@@ -97,6 +97,9 @@ class VLC:
         try:
             if not window:
                 self.add_option(media, b":no-video")
+            elif os.name == "nt":
+                # Set this on the input. LibVLC 3's player shadows the instance decoder option.
+                self.add_option(media, b":avcodec-hw=none")
             self.set_window(self.player, window or 0)
             self.set_media(self.player, media)
             self.pending_seek = start or None

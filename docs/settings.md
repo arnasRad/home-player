@@ -4,6 +4,8 @@
 
 Install mpv and put its executable on `PATH` to use **Open with → mpv** and track video progress in Home Player. On Windows, Home Player looks for VLC in its standard installation folder or finds `vlc.exe` on `PATH`.
 
+On Windows, the built-in player uses software decoding to avoid VLC hardware decoder errors when switching videos. This can increase CPU use, especially for high-resolution videos.
+
 ## Add from URL
 
 Install yt-dlp and put it on `PATH` alongside FFmpeg and ffprobe. On Windows, use `yt-dlp.exe` and an NTFS download folder.

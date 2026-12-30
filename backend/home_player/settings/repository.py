@@ -16,7 +16,7 @@ class SettingsRepository:
         return {
             "theme": theme if theme in ("system", "light", "dark") else "system",
             "jump": interval if interval in (5, 10, 15) else 10,
-            "autoplay": self.store.value("player/autoplay_next", False, type=bool),
+            "autoplay": self.store.value("player/autoplay_next", True, type=bool),
             "sidebarPinned": self.store.value("sidebar/pinned", True, type=bool),
             "sidebarWidth": self.number("sidebar/width", 208, 170, 320),
             "collection": int(collection) if collection.isdigit() else None,

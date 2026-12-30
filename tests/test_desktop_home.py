@@ -132,6 +132,7 @@ class DesktopHomeTest(ControllerFixture, unittest.TestCase):
         self.assertEqual(episode["id"], media_id(self.second))
 
     def test_episode_end_offers_up_next_without_autoplay(self):
+        self.controller.settings.update({"autoplay": False})
         self.end_first_episode()
         next_episode = self.controller.playback.snapshot()["upNext"]
         self.assertEqual(next_episode["title"], "Photon Highway")
@@ -140,27 +141,52 @@ class DesktopHomeTest(ControllerFixture, unittest.TestCase):
         self.controller.playback.play_next()
         self.assertEqual(self.controller.playback.session.row["path"], self.second)
 
-    def test_autoplay_can_be_cancelled_and_persists_after_relaunch(self):
-        self.controller.settings.update({"autoplay": True})
-        self.end_first_episode()
-        self.assertEqual(self.controller.playback.snapshot()["upNext"]["seconds"], 5)
-        self.controller.playback.command("cancelUpNext", 0)
-        self.assertIsNone(self.controller.playback.snapshot()["upNext"])
+    def test_default_autoplay_can_be_cancelled_and_explicit_off_persists(self):
+        self.assertTrue(self.controller.settings.snapshot()["autoplay"])
+        playback = self.controller.playback
+        with patch("backend.home_player.playback.service.time.monotonic", return_value=100) as clock:
+            self.end_first_episode()
+            self.assertEqual(playback.snapshot()["upNext"]["seconds"], 3)
+            playback.command("cancelUpNext", 0)
+            clock.return_value = 103
+            playback.tick()
+        self.assertIsNone(playback.snapshot()["upNext"])
+        self.player.play.assert_called_once()
+        self.controller.settings.update({"autoplay": False})
         self.close_controller(self.controller)
         reopened = self.open_controller(self.root / "library")
-        self.assertTrue(reopened.settings.snapshot()["autoplay"])
+        self.assertFalse(reopened.settings.snapshot()["autoplay"])
 
     def test_changing_autoplay_updates_up_next_and_advances_on_expiry(self):
+        playback = self.controller.playback
         self.end_first_episode()
-        self.controller.settings.update({"autoplay": True})
-        self.assertEqual(self.controller.playback.snapshot()["upNext"]["seconds"], 5)
         self.controller.settings.update({"autoplay": False})
-        self.assertIsNone(self.controller.playback.snapshot()["upNext"]["seconds"])
-        with patch("backend.home_player.playback.service.time.monotonic", return_value=100):
+        self.assertIsNone(playback.snapshot()["upNext"]["seconds"])
+        self.player.poll.return_value = (3, 0, 600)
+        with patch("backend.home_player.playback.service.time.monotonic", return_value=100) as clock:
             self.controller.settings.update({"autoplay": True})
-        with patch("backend.home_player.playback.service.time.monotonic", return_value=105):
-            self.controller.playback.tick()
-        self.assertEqual(self.controller.playback.session.row["path"], self.second)
+            for now, seconds in ((100, 3), (101, 2), (102, 1), (102.9999, 1)):
+                clock.return_value = now
+                playback.tick()
+                self.assertEqual(playback.snapshot()["upNext"]["seconds"], seconds)
+                self.player.play.assert_called_once()
+            clock.return_value = 103
+            playback.tick()
+            playback.tick()
+        self.assertIsNone(playback.snapshot()["upNext"])
+        self.assertEqual(playback.session.row["path"], self.second)
+        self.assertEqual(self.player.play.call_count, 2)
+
+    def test_starting_another_video_clears_the_countdown(self):
+        playback = self.controller.playback
+        with patch("backend.home_player.playback.service.time.monotonic", return_value=100) as clock:
+            self.end_first_episode()
+            self.player.poll.return_value = (3, 0, 600)
+            playback.play(media_id(self.movie), "video")
+            clock.return_value = 103
+            playback.tick()
+        self.assertIsNone(playback.snapshot()["upNext"])
+        self.assertEqual(playback.session.row["path"], self.movie)
 
     def end_first_episode(self):
         self.controller.library_snapshot()

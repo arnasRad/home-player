@@ -338,7 +338,7 @@ function App({ native }: { native: NativeDesktop }) {
       <div className="video-surface" data-video={showVideo || undefined} aria-label="Native video surface" />
     </section> : playback.upNext ? <section className="up-next">
       <h1>Up Next</h1><h2>{playback.upNext.title}</h2>
-      {playback.upNext.seconds !== null && <p>Playing in {playback.upNext.seconds} seconds</p>}
+      {playback.upNext.seconds !== null && <p role="status">Playing in {playback.upNext.seconds} {playback.upNext.seconds === 1 ? "second" : "seconds"}</p>}
       <div className="row"><button className="primary" onClick={() => withPlayback(action<Playback>("playback/next-episode"))}>Play next</button>
         <button onClick={() => withPlayback(api<Playback>("playback/command", { action: "cancelUpNext" }))}>Cancel</button></div>
     </section> : detail ? <>
